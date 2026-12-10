@@ -1,0 +1,131 @@
+Header
+  CHECK KEYWORDS Warn
+  Mesh DB "." "beam_impact_3d"
+  Results Directory "res"
+End
+
+Simulation
+  Max Output Level = Integer 5
+  Coordinate System = String "Cartesian 3D"
+  Simulation Type = String "Transient"
+  Timestepping Method = String "Newmark"
+  Newmark Beta = Real 0.25
+  Timestep Sizes = Real 2.0e-6
+  Timestep Intervals = Integer 650
+  Steady State Max Iterations = Integer 10
+  Steady State Min Iterations = Integer 2
+  Output Intervals = Integer 10
+  Post File = "beam_impact_3d.vtu"
+End
+
+Constants
+  Gravity(4) = 0 -1 0 0.0
+End
+
+Body 1
+  Name = String "ConcreteBeam"
+  Target Bodies(1) = 1
+  Equation = Integer 1
+  Material = Integer 1
+  Initial Condition = Integer 1
+End
+
+Body 2
+  Name = String "ContactPads"
+  Target Bodies(1) = 2
+  Equation = Integer 1
+  Material = Integer 1
+  Initial Condition = Integer 1
+End
+
+Body 3
+  Name = String "CrackZone"
+  Target Bodies(1) = 3
+  Equation = Integer 1
+  Material = Integer 1
+  Initial Condition = Integer 1
+End
+
+Initial Condition 1
+  Displacement 1 = Real 0.0
+  Displacement 2 = Real 0.0
+  Displacement 3 = Real 0.0
+  PhaseField = Real 0.0
+  CrackHistory = Real 0.0
+End
+
+Material 1
+  Name = String "MortarMatrix"
+  Density = Real 2400.0
+  Base Youngs Modulus = Real 31.37e9
+  Youngs Modulus = Variable time
+    Real Procedure "PhaseField3D" "DegradedElasticity3D"
+  Poisson Ratio = Real 0.20
+  Critical Fracture Energy = Real 19.58
+  Phase Field Length Scale = Real 3.0e-3
+  Residual Stiffness = Real 1.0e-6
+End
+
+Solver 1
+  Equation = String "LinearElasticity"
+  Procedure = "StressSolve" "StressSolver"
+  Variable = -dofs 3 Displacement
+  Time Derivative Order = Integer 2
+  Calculate Stresses = Logical True
+  Calculate Principal = Logical True
+
+  Linear System Solver = String "Direct"
+  Linear System Direct Method = String "MUMPS"
+  Linear System Iterative Method = String "BiCGStab"
+  Linear System Preconditioning = String "ILU1"
+  Linear System Max Iterations = Integer 2000
+  Linear System Convergence Tolerance = Real 1.0e-8
+
+  Nonlinear System Convergence Tolerance = Real 1.0e-5
+  Nonlinear System Max Iterations = Integer 1
+  Steady State Convergence Tolerance = Real 1.0e-4
+End
+
+Solver 2
+  Equation = String "PhaseFieldDamage"
+  Procedure = "PhaseField3D" "PhaseField3D"
+  Variable = -dofs 1 PhaseField
+  Exported Variable 1 = -dofs 1 CrackHistory
+  Tensile Strain Split = Logical True
+
+  Linear System Solver = String "Iterative"
+  Linear System Iterative Method = String "CG"
+  Linear System Preconditioning = String "ILU0"
+  Linear System Max Iterations = Integer 1000
+  Linear System Convergence Tolerance = Real 1.0e-8
+  Steady State Convergence Tolerance = Real 1.0e-4
+End
+
+Equation 1
+  Active Solvers(2) = 1 2
+End
+
+! Left Roller Support (x = -0.1016 m, y = 0)
+Boundary Condition 1
+  Target Boundaries(1) = 1
+  Displacement 2 = Real 0.0
+  Displacement 3 = Real 0.0
+End
+
+! Right Pin Support (x = +0.1016 m, y = 0)
+Boundary Condition 2
+  Target Boundaries(1) = 2
+  Displacement 1 = Real 0.0
+  Displacement 2 = Real 0.0
+  Displacement 3 = Real 0.0
+End
+
+! Midspan Impact Velocity Ramp: v0 = 0.06 m/s, t0 = 1.96e-4 s
+! Integrated displacement:
+!   t <= t0: u_y(t) = -0.5 * (v0 / t0) * t^2
+!   t >  t0: u_y(t) = -0.5 * v0 * t0 - v0 * (t - t0)
+Boundary Condition 3
+  Target Boundaries(1) = 3
+  Displacement 2 = Variable time
+    Real MATC "if (tx <= 1.96e-4) { -0.5 * (0.06 / 1.96e-4) * tx * tx } else { -0.5 * 0.06 * 1.96e-4 - 0.06 * (tx - 1.96e-4) }"
+End
